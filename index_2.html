@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Visor Cesium - GeoJSON + 3D Tiles</title>
+
+  <script src="https://cesium.com/downloads/cesiumjs/releases/1.139/Build/Cesium/Cesium.js"></script>
+  <link
+    href="https://cesium.com/downloads/cesiumjs/releases/1.139/Build/Cesium/Widgets/widgets.css"
+    rel="stylesheet"
+  />
+
+  <style>
+    html, body, #cesiumContainer {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      font-family: Arial, sans-serif;
+    }
+
+    #cesiumContainer {
+      position: absolute;
+      inset: 0;
+    }
+
+    .panel {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      z-index: 100;
+      width: 380px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background: rgba(255,255,255,0.96);
+      border-radius: 12px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.18);
+      padding: 14px;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    .panel h2 {
+      margin: 0 0 10px 0;
+      font-size: 17px;
+    }
+
+    .group {
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #e5e5e5;
+    }
+
+    .group:last-child {
+      border-bottom: none;
+      margin-bottom: 0;
+      padding-bottom: 0;
+    }
+
+    .panel label {
+      display: block;
+      margin: 6px 0;
+      cursor: pointer;
+    }
+
+    .panel button {
+      width: 100%;
+      margin-top: 6px;
+      padding: 8px 10px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      background: #4b63d1;
+      color: white;
+      font-weight: 600;
+    }
+
+    .panel button:hover {
+      background: #3d52b0;
+    }
+
+    .small {
+      font-size: 12px;
+      color: #555;
+    }
+
+    .legend-box {
+      display: flex;
+      align-items: center;
+      margin: 6px 0;
+      gap: 8px;
+    }
+
+    .legend-color {
+      width: 18px;
+      height: 18px;
+      border-radius: 4px;
+      border: 1px solid #444;
+      flex-shrink: 0;
+    }
+
+    #infoBox {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      z-index: 100;
+      width: 340px;
+      max-height: 80vh;
+      overflow-y: auto;
+      background: rgba(255,255,255,0.97);
+      border-radius: 12px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.18);
+      padding: 14px;
+      display: none;
+    }
+
+    #infoBox h3 {
+      margin: 0 0 10px 0;
+      font-size: 16px;
+    }
+
+    .row {
+      margin-bottom: 8px;
+      line-height: 1.45;
+      word-break: break-word;
+    }
+
+    .key {
+      font-weight: bold;
+      color: #333;
+    }
+
+    .close-btn {
+      float: right;
+      border: none;
+      background: #ddd;
+      border-radius: 6px;
+      padding: 4px 8px;
+      cursor: pointer;
+    }
+
+    .close-btn:hover {
+      background: #cfcfcf;
+    }
+
+    #statusBar {
+      position: absolute;
+      bottom: 10px;
+      left: 12px;
+      z-index: 100;
+      background: rgba(0,0,0,0.68);
+      color: white;
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      min-width: 280px;
+    }
+  </style>
+</head>
+<body>
+  <div id="cesiumContainer"></div>
+
+  <div class="panel">
+    <h2>Visor GeoJSON + 3D Tiles</h2>
+
+    <div class="group">
+      <strong>Color por uso</strong>
+      <label><input type="checkbox" id="chkServicio" checked> Servicio</label>
+      <label><input type="checkbox" id="chkProductivo" checked> Productivo</label>
+      <button id="btnMostrarTodo">Mostrar todo</button>
+      <button id="btnZoomTodo">Ir a todo</button>
+    </div>
+
+    <div class="group">
+      <strong>Leyenda</strong>
+      <div class="legend-box">
+        <div class="legend-color" style="background:rgb(196,181,217);"></div>
+        <div>Servicio</div>
+      </div>
+      <div class="legend-box">
+        <div class="legend-color" style="background:rgb(179,197,219);"></div>
+        <div>Productivo</div>
+      </div>
+      <div class="legend-box">
+        <div class="legend-color" style="background:#FFFFFF;"></div>
+        <div>Otros / color apagado</div>
+      </div>
+    </div>
+
+    <div class="group">
+      <strong>Capas GeoJSON</strong>
+      <label><input type="checkbox" class="chk-capa" data-capa="420-26-25" checked> 420-26-25</label>
+      <label><input type="checkbox" class="chk-capa" data-capa="420-27-25" checked> 420-27-25</label>
+      <label><input type="checkbox" class="chk-capa" data-capa="420-27-26" checked> 420-27-26</label>
+      <label><input type="checkbox" class="chk-capa" data-capa="420-27-27" checked> 420-27-27</label>
+      <label><input type="checkbox" class="chk-capa" data-capa="420-27-28" checked> 420-27-28</label>
+      <label><input type="checkbox" class="chk-capa" data-capa="420-28-25" checked> 420-28-25</label>
+      <label><input type="checkbox" class="chk-capa" data-capa="420-28-26" checked> 420-28-26</label>
+      <label><input type="checkbox" class="chk-capa" data-capa="420-28-27" checked> 420-28-27</label>
+      <label><input type="checkbox" class="chk-capa" data-capa="420-28-28" checked> 420-28-28</label>
+    </div>
+
+    <div class="group">
+      <strong>Modelos 3D Tiles</strong>
+      <label><input type="checkbox" id="chkModel1" checked> Modelo 1</label>
+      <label><input type="checkbox" id="chkModel2" checked> Modelo 2</label>
+      <label><input type="checkbox" id="chkModel3" checked> Modelo 3</label>
+      <label><input type="checkbox" id="chkModel4" checked> Modelo 4</label>
+    </div>
+
+    <div class="group">
+      <strong>Notas</strong>
+      <div class="small">
+        Usa:
+        <br><code>alt_m</code> para la extrusión
+        <br><code>uso</code> para colorear
+        <br>Si apagas servicio o productivo, el volumen sigue visible pero en blanco.
+      </div>
+    </div>
+  </div>
+
+  <div id="infoBox">
+    <button class="close-btn" id="btnCerrarInfo">Cerrar</button>
+    <h3>Atributos del objeto</h3>
+    <div id="infoContent"></div>
+  </div>
+
+  <div id="statusBar">Iniciando visor...</div>
+
+  <script type="module">
+    Cesium.Ion.defaultAccessToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiIyYTc3NmMzYS02ZDk2LTQ0NDUtYWFmNy02NjNiMWMwNzk2YWMiLCJpZCI6MzMwNTcwLCJpYXQiOjE3NzQwMjU0NzZ9.heMhz2HnQStu5oNxmlYb95MzUxqRWCdZqUdoM7NAteg";
+
+    const viewer = new Cesium.Viewer("cesiumContainer", {
+      terrain: Cesium.Terrain.fromWorldTerrain(),
+      animation: false,
+      timeline: false,
+      baseLayerPicker: true,
+      infoBox: false,
+      selectionIndicator: true,
+      geocoder: true,
+      homeButton: true,
+      sceneModePicker: true,
+      navigationHelpButton: true,
+      fullscreenButton: true
+    });
+
+    viewer.scene.globe.depthTestAgainstTerrain = true;
+    viewer.shadows = false;
+    viewer.scene.globe.enableLighting = false;
+    viewer.scene.fog.enabled = false;
+    viewer.scene.skyAtmosphere.show = false;
+
+    const statusBar = document.getElementById("statusBar");
+    const infoBox = document.getElementById("infoBox");
+    const infoContent = document.getElementById("infoContent");
+    const btnCerrarInfo = document.getElementById("btnCerrarInfo");
+    const chkServicio = document.getElementById("chkServicio");
+    const chkProductivo = document.getElementById("chkProductivo");
+    const btnMostrarTodo = document.getElementById("btnMostrarTodo");
+    const btnZoomTodo = document.getElementById("btnZoomTodo");
+
+    const chkModel1 = document.getElementById("chkModel1");
+    const chkModel2 = document.getElementById("chkModel2");
+    const chkModel3 = document.getElementById("chkModel3");
+    const chkModel4 = document.getElementById("chkModel4");
+
+    const capasGeoJSON = [
+      { nombre: "420-26-25", archivo: "./420-26-25.geojson", dataSource: null },
+      { nombre: "420-27-25", archivo: "./420-27-25.geojson", dataSource: null },
+      { nombre: "420-27-26", archivo: "./420-27-26.geojson", dataSource: null },
+      { nombre: "420-27-27", archivo: "./420-27-27.geojson", dataSource: null },
+      { nombre: "420-27-28", archivo: "./420-27-28.geojson", dataSource: null },
+      { nombre: "420-28-25", archivo: "./420-28-25.geojson", dataSource: null },
+      { nombre: "420-28-26", archivo: "./420-28-26.geojson", dataSource: null },
+      { nombre: "420-28-27", archivo: "./420-28-27.geojson", dataSource: null },
+      { nombre: "420-28-28", archivo: "./420-28-28.geojson", dataSource: null }
+    ];
+
+    let tileset1 = null;
+    let tileset2 = null;
+    let tileset3 = null;
+    let tileset4 = null;
+
+    function setStatus(texto) {
+      statusBar.textContent = texto;
+    }
+
+    function normalizarTexto(valor) {
+      if (valor === null || valor === undefined) return "";
+      return String(valor).trim().toLowerCase();
+    }
+
+    function colorPorUso(uso, mostrarServicio, mostrarProductivo) {
+      const valor = normalizarTexto(uso);
+
+      const colorServicio = Cesium.Color.fromBytes(196, 181, 217, 255);
+      const colorProductivo = Cesium.Color.fromBytes(179, 197, 219, 255);
+      const colorBlanco = Cesium.Color.fromBytes(255, 255, 255, 255);
+
+      if (valor === "servicio") {
+        return mostrarServicio ? colorServicio : colorBlanco;
+      }
+
+      if (valor === "productivo") {
+        return mostrarProductivo ? colorProductivo : colorBlanco;
+      }
+
+      return colorBlanco;
+    }
+
+    function getCapaPorNombre(nombre) {
+      return capasGeoJSON.find(capa => capa.nombre === nombre);
+    }
+
+    function obtenerAlturaSegura(entity) {
+      if (!entity.properties || !entity.properties.alt_m) return 0;
+
+      const valorAltura = entity.properties.alt_m.getValue(Cesium.JulianDate.now());
+      let textoAltura = String(valorAltura ?? "").trim();
+
+      if (textoAltura === "") return 0;
+
+      textoAltura = textoAltura.replace(",", ".");
+      const numeroAltura = parseFloat(textoAltura);
+
+      if (Number.isFinite(numeroAltura) && numeroAltura >= 0) {
+        return numeroAltura;
+      }
+
+      console.warn("alt_m invalido:", valorAltura, entity);
+      return 0;
+    }
+
+    function esPoligonoDemasiadoPequeno(hierarchy) {
+      if (!hierarchy || !hierarchy.positions || hierarchy.positions.length < 3) return true;
+
+      const esfera = Cesium.BoundingSphere.fromPoints(hierarchy.positions);
+      if (!esfera || !Number.isFinite(esfera.radius)) return true;
+
+      return esfera.radius < 0.8;
+    }
+
+    function aplicarFiltrosUso() {
+      const mostrarServicio = chkServicio.checked;
+      const mostrarProductivo = chkProductivo.checked;
+
+      for (const capa of capasGeoJSON) {
+        if (!capa.dataSource) continue;
+
+        const entities = capa.dataSource.entities.values;
+
+        for (const entity of entities) {
+          if (!entity.polygon) continue;
+
+          let uso = "";
+          if (entity.properties && entity.properties.uso) {
+            uso = entity.properties.uso.getValue(Cesium.JulianDate.now());
+          }
+
+          entity.show = true;
+          entity.polygon.material = colorPorUso(uso, mostrarServicio, mostrarProductivo);
+        }
+      }
+    }
+
+    function actualizarVisibilidadCapas() {
+      const checkboxes = document.querySelectorAll(".chk-capa");
+
+      checkboxes.forEach(chk => {
+        const nombre = chk.dataset.capa;
+        const capa = getCapaPorNombre(nombre);
+
+        if (capa && capa.dataSource) {
+          capa.dataSource.show = chk.checked;
+        }
+      });
+
+      aplicarFiltrosUso();
+    }
+
+    function actualizarVisibilidadModelos() {
+      if (tileset1) tileset1.show = chkModel1.checked;
+      if (tileset2) tileset2.show = chkModel2.checked;
+      if (tileset3) tileset3.show = chkModel3.checked;
+      if (tileset4) tileset4.show = chkModel4.checked;
+    }
+
+    function mostrarTodo() {
+      chkServicio.checked = true;
+      chkProductivo.checked = true;
+
+      document.querySelectorAll(".chk-capa").forEach(chk => chk.checked = true);
+
+      chkModel1.checked = true;
+      chkModel2.checked = true;
+      chkModel3.checked = true;
+      chkModel4.checked = true;
+
+      for (const capa of capasGeoJSON) {
+        if (!capa.dataSource) continue;
+        capa.dataSource.show = true;
+
+        const entities = capa.dataSource.entities.values;
+        for (const entity of entities) {
+          entity.show = true;
+        }
+      }
+
+      if (tileset1) tileset1.show = true;
+      if (tileset2) tileset2.show = true;
+      if (tileset3) tileset3.show = true;
+      if (tileset4) tileset4.show = true;
+
+      aplicarFiltrosUso();
+    }
+
+    async function zoomATodos() {
+      const visibles = [];
+
+      for (const capa of capasGeoJSON) {
+        if (capa.dataSource && capa.dataSource.show) {
+          visibles.push(capa.dataSource);
+        }
+      }
+
+      if (tileset1 && tileset1.show) visibles.push(tileset1);
+      if (tileset2 && tileset2.show) visibles.push(tileset2);
+      if (tileset3 && tileset3.show) visibles.push(tileset3);
+      if (tileset4 && tileset4.show) visibles.push(tileset4);
+
+      if (visibles.length > 0) {
+        await viewer.zoomTo(visibles);
+      }
+    }
+
+    async function cargarCapasGeoJSON() {
+      let cargadas = 0;
+      const errores = [];
+
+      for (const capa of capasGeoJSON) {
+        try {
+          setStatus(`Cargando ${capa.nombre}...`);
+
+          const ds = await Cesium.GeoJsonDataSource.load(capa.archivo, {
+            clampToGround: false
+          });
+
+          viewer.dataSources.add(ds);
+          capa.dataSource = ds;
+          capa.dataSource.show = true;
+
+          const entities = ds.entities.values;
+
+          for (const entity of entities) {
+            try {
+              if (!entity.polygon || !entity.polygon.hierarchy) {
+                entity.show = false;
+                continue;
+              }
+
+              const hierarchyOriginal = entity.polygon.hierarchy.getValue(Cesium.JulianDate.now());
+
+              if (!hierarchyOriginal || !hierarchyOriginal.positions || hierarchyOriginal.positions.length < 3) {
+                entity.show = false;
+                continue;
+              }
+
+              let geometriaValida = true;
+              for (const p of hierarchyOriginal.positions) {
+                if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.z)) {
+                  geometriaValida = false;
+                  break;
+                }
+              }
+
+              if (!geometriaValida) {
+                entity.show = false;
+                continue;
+              }
+
+              if (esPoligonoDemasiadoPequeno(hierarchyOriginal)) {
+                entity.show = false;
+                continue;
+              }
+
+              const posicionesAplanadas = hierarchyOriginal.positions.map((p) => {
+                const carto = Cesium.Cartographic.fromCartesian(p);
+
+                return Cesium.Cartesian3.fromDegrees(
+                  Cesium.Math.toDegrees(carto.longitude),
+                  Cesium.Math.toDegrees(carto.latitude),
+                  0
+                );
+              });
+
+              entity.polygon.hierarchy = new Cesium.PolygonHierarchy(posicionesAplanadas);
+
+              const altura = obtenerAlturaSegura(entity);
+              let uso = "";
+
+              if (entity.properties && entity.properties.uso) {
+                uso = entity.properties.uso.getValue(Cesium.JulianDate.now());
+              }
+
+              entity.polygon.perPositionHeight = false;
+              entity.polygon.height = 0;
+              entity.polygon.heightReference = Cesium.HeightReference.CLAMP_TO_GROUND;
+
+              if (Number.isFinite(altura) && altura > 0) {
+                entity.polygon.extrudedHeight = altura;
+                entity.polygon.extrudedHeightReference = Cesium.HeightReference.RELATIVE_TO_GROUND;
+              } else {
+                entity.polygon.extrudedHeight = undefined;
+              }
+
+              entity.polygon.material = colorPorUso(
+                uso,
+                chkServicio.checked,
+                chkProductivo.checked
+              );
+
+              entity.polygon.outline = false;
+              entity.polygon.outlineColor = undefined;
+
+            } catch (e) {
+              console.warn("Entidad omitida por error:", e, entity);
+              entity.show = false;
+            }
+          }
+
+          cargadas++;
+
+        } catch (error) {
+          console.error(`Error en ${capa.archivo}:`, error);
+          errores.push(`${capa.archivo} -> ${error.message}`);
+        }
+      }
+
+      aplicarFiltrosUso();
+
+      if (errores.length > 0) {
+        alert("Fallaron estas capas GeoJSON:\n\n" + errores.join("\n"));
+      }
+
+      setStatus(`${cargadas} capas GeoJSON cargadas`);
+    }
+
+    async function cargarModelos3DTiles() {
+      try {
+        setStatus("Cargando modelos 3D Tiles...");
+
+        tileset1 = await Cesium.Cesium3DTileset.fromIonAssetId(4553608);
+        tileset2 = await Cesium.Cesium3DTileset.fromIonAssetId(4553610);
+        tileset3 = await Cesium.Cesium3DTileset.fromIonAssetId(4553856);
+        tileset4 = await Cesium.Cesium3DTileset.fromIonAssetId(4555541);
+
+        viewer.scene.primitives.add(tileset1);
+        viewer.scene.primitives.add(tileset2);
+        viewer.scene.primitives.add(tileset3);
+        viewer.scene.primitives.add(tileset4);
+
+        actualizarVisibilidadModelos();
+
+      } catch (error) {
+        console.error("Error al cargar 3D Tiles:", error);
+        alert("No se pudieron cargar uno o mas modelos 3D Tiles.");
+      }
+    }
+
+    btnCerrarInfo.addEventListener("click", () => {
+      infoBox.style.display = "none";
+      infoContent.innerHTML = "";
+    });
+
+    chkServicio.addEventListener("change", aplicarFiltrosUso);
+    chkProductivo.addEventListener("change", aplicarFiltrosUso);
+
+    btnMostrarTodo.addEventListener("click", mostrarTodo);
+    btnZoomTodo.addEventListener("click", zoomATodos);
+
+    document.querySelectorAll(".chk-capa").forEach(chk => {
+      chk.addEventListener("change", actualizarVisibilidadCapas);
+    });
+
+    chkModel1.addEventListener("change", actualizarVisibilidadModelos);
+    chkModel2.addEventListener("change", actualizarVisibilidadModelos);
+    chkModel3.addEventListener("change", actualizarVisibilidadModelos);
+    chkModel4.addEventListener("change", actualizarVisibilidadModelos);
+
+    const handlerClick = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
+
+    handlerClick.setInputAction((click) => {
+      const picked = viewer.scene.pick(click.position);
+
+      if (!picked || !picked.id) {
+        infoBox.style.display = "none";
+        infoContent.innerHTML = "";
+        return;
+      }
+
+      const entity = picked.id;
+      let html = `<div class="row"><span class="key">Nombre:</span> ${entity.name || "Sin nombre"}</div>`;
+
+      if (entity.properties) {
+        const names = entity.properties.propertyNames;
+
+        for (const name of names) {
+          const value = entity.properties[name].getValue(Cesium.JulianDate.now());
+          html += `<div class="row"><span class="key">${name}:</span> ${value}</div>`;
+        }
+      }
+
+      infoContent.innerHTML = html;
+      infoBox.style.display = "block";
+    }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
+
+    await cargarCapasGeoJSON();
+    await cargarModelos3DTiles();
+    await zoomATodos();
+    setStatus("Visor cargado");
+  </script>
+</body>
+</html>
